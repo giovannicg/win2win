@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "740932916922",
+    "project_id": "win2win-ecuador-9a148",
+    "storage_bucket": "win2win-ecuador-9a148.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:740932916922:android:d089241bd4e5b5107a1483",
+        "android_client_info": {
+          "package_name": "com.win2win.ecuador"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "740932916922-9llelsinn2dg5lh3bj7g46g2ntkcor4n.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB1-couV8rasRNSYAqja5ZuLi-TVPO-oHs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "740932916922-9llelsinn2dg5lh3bj7g46g2ntkcor4n.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
