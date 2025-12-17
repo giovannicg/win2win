@@ -66,6 +66,7 @@ class StoreService {
     Map<String, String>? schedule,
     String? pickupWindow,
     bool? active,
+    bool? verified, // Solo para desarrollo/testing
   }) async {
     try {
       final Map<String, dynamic> updates = {};
@@ -79,6 +80,7 @@ class StoreService {
       if (schedule != null) updates['schedule'] = schedule;
       if (pickupWindow != null) updates['pickupWindow'] = pickupWindow;
       if (active != null) updates['active'] = active;
+      if (verified != null) updates['verified'] = verified; // Solo para desarrollo
 
       if (latitude != null && longitude != null) {
         final geoPoint = GeoPoint(latitude, longitude);
@@ -187,6 +189,20 @@ class StoreService {
         return null;
       },
     );
+  }
+
+  // Activar/desactivar tienda
+  Future<bool> toggleStoreActive(String storeId, bool active) async {
+    try {
+      await FirebaseService.storesCollection.doc(storeId).update({
+        'active': active,
+        'updatedAt': Timestamp.now(),
+      });
+      return true;
+    } catch (e) {
+      print('Error toggling store active: $e');
+      return false;
+    }
   }
 
   Map<String, String> _getDefaultSchedule() {

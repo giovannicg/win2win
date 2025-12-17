@@ -11,11 +11,11 @@ dependencies:
     sdk: flutter
 
   # Firebase Core
-  firebase_core: ^2.24.2
-  firebase_auth: ^4.15.3
-  cloud_firestore: ^4.13.6
-  firebase_storage: ^11.5.6
-  google_sign_in: ^6.1.6
+  firebase_core: ^3.6.0
+  firebase_auth: ^5.3.0
+  cloud_firestore: ^5.4.3
+  firebase_storage: ^12.3.2
+  google_sign_in: ^6.2.1
 
   # Geolocalización
   google_maps_flutter: ^2.5.0

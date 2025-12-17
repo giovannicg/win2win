@@ -14,7 +14,6 @@ class DailyStockService {
   }) async {
     try {
       final today = DateHelper.getTodayMidnight();
-      final todayString = DateHelper.getTodayString();
 
       // Buscar si ya existe stock para hoy
       final existingQuery = await FirebaseService.dailyStockCollection
@@ -187,6 +186,20 @@ class DailyStockService {
             .map((doc) => DailyStockModel.fromFirestore(doc))
             .where((stock) => stock.availableQuantity > 0)
             .toList());
+  }
+
+  // Desactivar stock
+  Future<bool> deactivateStock(String stockId) async {
+    try {
+      await FirebaseService.dailyStockCollection.doc(stockId).update({
+        'active': false,
+        'updatedAt': Timestamp.now(),
+      });
+      return true;
+    } catch (e) {
+      print('Error deactivating stock: $e');
+      return false;
+    }
   }
 }
 

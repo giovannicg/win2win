@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "740932916922-es2be4pe3rkmp4vi7fmldgnj4squmc6j.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.win2win.ecuador",
+            "certificate_hash": "946799518e52c5ed300c99dc80868590badea102"
+          }
+        },
+        {
           "client_id": "740932916922-9llelsinn2dg5lh3bj7g46g2ntkcor4n.apps.googleusercontent.com",
           "client_type": 3
         }
@@ -29,6 +37,13 @@
             {
               "client_id": "740932916922-9llelsinn2dg5lh3bj7g46g2ntkcor4n.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "740932916922-6n86sd6vtcnpkmd3dctcu5oieos0ttkn.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.win2win.ecuador"
+              }
             }
           ]
         }

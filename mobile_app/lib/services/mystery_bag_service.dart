@@ -88,6 +88,23 @@ class MysteryBagService {
     }
   }
 
+  // Obtener todas las bolsas de una tienda
+  Future<List<MysteryBagModel>> getBagsByStore(String storeId) async {
+    try {
+      final snapshot = await FirebaseService.mysteryBagsCollection
+          .where('storeId', isEqualTo: storeId)
+          .where('active', isEqualTo: true)
+          .get();
+
+      return snapshot.docs
+          .map((doc) => MysteryBagModel.fromFirestore(doc))
+          .toList();
+    } catch (e) {
+      print('Error getting bags by store: $e');
+      return [];
+    }
+  }
+
   // Obtener bolsa por ID
   Future<MysteryBagModel?> getMysteryBagById(String bagId) async {
     try {

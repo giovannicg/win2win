@@ -1,14 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../models/user_model.dart';
-import '../utils/constants.dart';
 import 'firebase_service.dart';
 
 class AuthService extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final GoogleSignIn _googleSignIn = GoogleSignIn();
+  GoogleSignIn? _googleSignIn;
   
   UserModel? _currentUser;
   bool _isLoading = false;
@@ -26,9 +24,19 @@ class AuthService extends ChangeNotifier {
   }
 
   Future<void> _onAuthStateChanged(User? firebaseUser) async {
-    if (firebaseUser != null) {
-      await _loadUserData(firebaseUser.uid);
-    } else {
+    try {
+      if (firebaseUser != null) {
+        print('🔐 Auth state changed: User logged in (${firebaseUser.uid})');
+        await _loadUserData(firebaseUser.uid);
+      } else {
+        print('🔐 Auth state changed: User logged out');
+        _currentUser = null;
+        notifyListeners();
+      }
+    } catch (e, stackTrace) {
+      print('❌ Error in _onAuthStateChanged: $e');
+      print('📍 Stack trace: $stackTrace');
+      _errorMessage = 'Error al procesar cambio de autenticación: ${e.toString()}';
       _currentUser = null;
       notifyListeners();
     }
@@ -36,17 +44,26 @@ class AuthService extends ChangeNotifier {
 
   Future<void> _loadUserData(String uid) async {
     try {
+      print('🔍 Loading user data for $uid...');
       final doc = await FirebaseService.usersCollection.doc(uid).get();
       if (doc.exists) {
+        print('✅ Document exists, parsing data...');
+        print('📄 Document data: ${doc.data()}');
         _currentUser = UserModel.fromFirestore(doc);
+        print('✅ User loaded: ${_currentUser?.name} (${_currentUser?.role})');
       } else {
+        print('⚠️ User document does not exist for $uid');
         _currentUser = null;
       }
       notifyListeners();
-    } catch (e) {
-      print('Error loading user data: $e');
+    } catch (e, stackTrace) {
+      print('❌ Error loading user data: $e');
+      print('📚 Error type: ${e.runtimeType}');
+      print('📍 Stack trace: $stackTrace');
+      _errorMessage = 'Error al cargar datos del usuario: ${e.toString()}';
       _currentUser = null;
       notifyListeners();
+      rethrow; // Re-lanzar para que el error se propague correctamente
     }
   }
 
@@ -113,22 +130,52 @@ class AuthService extends ChangeNotifier {
       _errorMessage = null;
       notifyListeners();
 
-      await _auth.signInWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
+      print('🔐 Attempting to sign in with email: $email');
+      
+      // Intentar login con manejo especial del error de PigeonUserDetails
+      try {
+        await _auth.signInWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+      } catch (e) {
+        // Si hay un error de tipo cast pero el usuario está autenticado, continuar
+        if (e.toString().contains('PigeonUserDetails') && _auth.currentUser != null) {
+          print('⚠️ PigeonUserDetails error detected, but user is authenticated. Continuing...');
+          print('✅ Current user UID: ${_auth.currentUser!.uid}');
+        } else {
+          rethrow; // Re-lanzar si no es el error esperado o el usuario no está autenticado
+        }
+      }
+      
+      // Verificar que el usuario esté autenticado
+      if (_auth.currentUser == null) {
+        throw Exception('Usuario no autenticado después del login');
+      }
+      
+      print('✅ Firebase auth successful: ${_auth.currentUser!.uid}');
+      
+      // Cargar datos del usuario directamente
+      await _loadUserData(_auth.currentUser!.uid);
+      
+      // Esperar un momento para asegurar que todo se complete
+      await Future.delayed(const Duration(milliseconds: 300));
 
       _isLoading = false;
       notifyListeners();
       return true;
     } on FirebaseAuthException catch (e) {
+      print('❌ Firebase auth error: ${e.code} - ${e.message}');
       _isLoading = false;
       _errorMessage = _getErrorMessage(e.code);
       notifyListeners();
       return false;
-    } catch (e) {
+    } catch (e, stackTrace) {
+      print('❌ Unexpected error during sign in: $e');
+      print('📚 Error type: ${e.runtimeType}');
+      print('📍 Stack trace: $stackTrace');
       _isLoading = false;
-      _errorMessage = 'Error al iniciar sesión: $e';
+      _errorMessage = 'Error al iniciar sesión: ${e.toString()}';
       notifyListeners();
       return false;
     }
@@ -141,13 +188,20 @@ class AuthService extends ChangeNotifier {
       _errorMessage = null;
       notifyListeners();
 
-      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+      print('🔐 Attempting to sign in with Google...');
+
+      // Inicializar GoogleSignIn solo cuando se necesita
+      _googleSignIn ??= GoogleSignIn();
+
+      final GoogleSignInAccount? googleUser = await _googleSignIn!.signIn();
       if (googleUser == null) {
+        print('⚠️ Google sign in cancelled by user');
         _isLoading = false;
         notifyListeners();
         return false;
       }
 
+      print('✅ Google sign in successful, getting authentication...');
       final GoogleSignInAuthentication googleAuth =
           await googleUser.authentication;
 
@@ -156,38 +210,76 @@ class AuthService extends ChangeNotifier {
         idToken: googleAuth.idToken,
       );
 
-      final userCredential = await _auth.signInWithCredential(credential);
+      print('🔐 Signing in to Firebase with Google credential...');
+      
+      // Intentar login con manejo especial del error de PigeonUserDetails
+      try {
+        await _auth.signInWithCredential(credential);
+      } catch (e) {
+        // Si hay un error de tipo cast pero el usuario está autenticado, continuar
+        if (e.toString().contains('PigeonUserDetails') && _auth.currentUser != null) {
+          print('⚠️ PigeonUserDetails error detected, but user is authenticated. Continuing...');
+          print('✅ Current user UID: ${_auth.currentUser!.uid}');
+        } else {
+          rethrow; // Re-lanzar si no es el error esperado o el usuario no está autenticado
+        }
+      }
+      
+      // Verificar que el usuario esté autenticado
+      if (_auth.currentUser == null) {
+        throw Exception('Usuario no autenticado después del login con Google');
+      }
+      
+      print('✅ Firebase auth successful: ${_auth.currentUser!.uid}');
       
       // Verificar si el usuario ya existe en Firestore
       final doc = await FirebaseService.usersCollection
-          .doc(userCredential.user!.uid)
+          .doc(_auth.currentUser!.uid)
           .get();
 
       if (!doc.exists) {
+        print('📝 Creating new user in Firestore...');
         // Crear nuevo usuario
         final user = UserModel(
-          uid: userCredential.user!.uid,
-          email: userCredential.user!.email!,
-          name: userCredential.user!.displayName ?? 'Usuario',
-          phone: userCredential.user!.phoneNumber ?? '',
+          uid: _auth.currentUser!.uid,
+          email: _auth.currentUser!.email!,
+          name: _auth.currentUser!.displayName ?? 'Usuario',
+          phone: _auth.currentUser!.phoneNumber ?? '',
           role: role,
-          photoUrl: userCredential.user!.photoURL,
+          photoUrl: _auth.currentUser!.photoURL,
           createdAt: DateTime.now(),
         );
 
         await FirebaseService.usersCollection
-            .doc(userCredential.user!.uid)
+            .doc(_auth.currentUser!.uid)
             .set(user.toMap());
 
         _currentUser = user;
+        print('✅ New user created: ${user.name} (${user.role})');
+      } else {
+        // Cargar datos del usuario existente
+        print('📄 Loading existing user data...');
+        await _loadUserData(_auth.currentUser!.uid);
       }
+
+      // Esperar un momento para asegurar que todo se complete
+      await Future.delayed(const Duration(milliseconds: 300));
 
       _isLoading = false;
       notifyListeners();
       return true;
-    } catch (e) {
+    } on FirebaseAuthException catch (e) {
+      print('❌ Firebase auth error: ${e.code} - ${e.message}');
       _isLoading = false;
-      _errorMessage = 'Error al iniciar sesión con Google: $e';
+      _errorMessage = _getErrorMessage(e.code);
+      notifyListeners();
+      return false;
+    } catch (e, stackTrace) {
+      print('❌ Unexpected error during Google sign in: $e');
+      print('📚 Error type: ${e.runtimeType}');
+      print('📍 Stack trace: $stackTrace');
+      _isLoading = false;
+      _errorMessage = 'Error al iniciar sesión con Google: ${e.toString()}';
       notifyListeners();
       return false;
     }
@@ -196,7 +288,9 @@ class AuthService extends ChangeNotifier {
   // Cerrar sesión
   Future<void> signOut() async {
     try {
-      await _googleSignIn.signOut();
+      if (_googleSignIn != null) {
+        await _googleSignIn!.signOut();
+      }
       await _auth.signOut();
       _currentUser = null;
       notifyListeners();

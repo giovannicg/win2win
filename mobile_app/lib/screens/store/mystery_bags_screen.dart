@@ -46,7 +46,7 @@ class MysteryBagsScreen extends StatelessWidget {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => CreateBagScreen(store: store),
+                      builder: (_) => CreateBagScreen(storeId: store.id),
                     ),
                   );
                 },
@@ -101,7 +101,7 @@ class MysteryBagsScreen extends StatelessWidget {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => CreateBagScreen(store: store),
+                              builder: (_) => CreateBagScreen(storeId: store.id),
                             ),
                           );
                         },
@@ -125,8 +125,7 @@ class MysteryBagsScreen extends StatelessWidget {
                         context,
                         MaterialPageRoute(
                           builder: (_) => CreateBagScreen(
-                            store: store,
-                            bag: bag,
+                            storeId: store.id,
                           ),
                         ),
                       );

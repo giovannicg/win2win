@@ -47,6 +47,10 @@
         {
           "fieldPath": "active",
           "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "availableQuantity",
+          "order": "ASCENDING"
         }
       ]
     },

@@ -1,61 +1,30 @@
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-import 'dart:io';
-import '../../models/store_model.dart';
-import '../../models/mystery_bag_model.dart';
 import '../../services/mystery_bag_service.dart';
-import '../../utils/validators.dart';
 import '../../utils/constants.dart';
 
 class CreateBagScreen extends StatefulWidget {
-  final StoreModel store;
-  final MysteryBagModel? bag;
+  final String storeId;
 
   const CreateBagScreen({
-    Key? key,
-    required this.store,
-    this.bag,
-  }) : super(key: key);
+    super.key,
+    required this.storeId,
+  });
 
   @override
   State<CreateBagScreen> createState() => _CreateBagScreenState();
 }
 
 class _CreateBagScreenState extends State<CreateBagScreen> {
+  final MysteryBagService _bagService = MysteryBagService();
   final _formKey = GlobalKey<FormState>();
-  final _bagService = MysteryBagService();
-  final _imagePicker = ImagePicker();
 
-  late TextEditingController _nameController;
-  late TextEditingController _descriptionController;
-  late TextEditingController _originalPriceController;
-  late TextEditingController _salePriceController;
+  final _nameController = TextEditingController();
+  final _descriptionController = TextEditingController();
+  final _originalPriceController = TextEditingController();
+  final _salePriceController = TextEditingController();
 
-  String _selectedCategory = AppConstants.bagCategories[0];
-  File? _photoFile;
-  String? _existingPhotoUrl;
+  String _category = 'Restaurante';
   bool _isLoading = false;
-  bool _isEditMode = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _isEditMode = widget.bag != null;
-
-    _nameController = TextEditingController(text: widget.bag?.name ?? '');
-    _descriptionController = TextEditingController(text: widget.bag?.description ?? '');
-    _originalPriceController = TextEditingController(
-      text: widget.bag?.originalPrice.toString() ?? '',
-    );
-    _salePriceController = TextEditingController(
-      text: widget.bag?.salePrice.toString() ?? '',
-    );
-
-    if (widget.bag != null) {
-      _selectedCategory = widget.bag!.category;
-      _existingPhotoUrl = widget.bag!.photoUrl;
-    }
-  }
 
   @override
   void dispose() {
@@ -66,179 +35,123 @@ class _CreateBagScreenState extends State<CreateBagScreen> {
     super.dispose();
   }
 
-  Future<void> _pickImage() async {
-    final pickedFile = await _imagePicker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1024,
-      maxHeight: 1024,
-      imageQuality: 85,
-    );
-
-    if (pickedFile != null) {
-      setState(() {
-        _photoFile = File(pickedFile.path);
-      });
-    }
-  }
-
-  Future<void> _handleSave() async {
+  Future<void> _createBag() async {
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() {
-      _isLoading = true;
-    });
+    setState(() => _isLoading = true);
 
-    final originalPrice = double.parse(_originalPriceController.text);
-    final salePrice = double.parse(_salePriceController.text);
+    try {
+      final originalPrice = double.parse(_originalPriceController.text);
+      final salePrice = double.parse(_salePriceController.text);
 
-    if (salePrice >= originalPrice) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('El precio de venta debe ser menor al precio original'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      setState(() {
-        _isLoading = false;
-      });
-      return;
-    }
-
-    if (_isEditMode) {
-      // Actualizar bolsa existente
-      final success = await _bagService.updateMysteryBag(
-        bagId: widget.bag!.id,
-        name: _nameController.text.trim(),
-        description: _descriptionController.text.trim(),
-        category: _selectedCategory,
-        originalPrice: originalPrice,
-        salePrice: salePrice,
-      );
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(success ? 'Bolsa actualizada' : 'Error al actualizar'),
-            backgroundColor: success ? Colors.green : Colors.red,
-          ),
-        );
-
-        if (success) {
-          Navigator.pop(context);
-        }
-      }
-    } else {
-      // Crear nueva bolsa
       final bagId = await _bagService.createMysteryBag(
-        storeId: widget.store.id,
+        storeId: widget.storeId,
         name: _nameController.text.trim(),
         description: _descriptionController.text.trim(),
-        category: _selectedCategory,
+        category: _category,
         originalPrice: originalPrice,
         salePrice: salePrice,
-        photoFile: _photoFile,
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(bagId != null ? 'Bolsa creada exitosamente' : 'Error al crear bolsa'),
-            backgroundColor: bagId != null ? Colors.green : Colors.red,
-          ),
-        );
-
         if (bagId != null) {
-          Navigator.pop(context);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('✅ Bolsa sorpresa creada exitosamente'),
+              backgroundColor: Colors.green,
+            ),
+          );
+          Navigator.pop(context, true);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('❌ Error al crear bolsa sorpresa'),
+              backgroundColor: Colors.red,
+            ),
+          );
         }
       }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
-
-    setState(() {
-      _isLoading = false;
-    });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditMode ? 'Editar Bolsa' : 'Nueva Bolsa Sorpresa'),
+        title: const Text('Nueva Bolsa Sorpresa'),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(
           key: _formKey,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Foto
-              GestureDetector(
-                onTap: _pickImage,
-                child: Container(
-                  height: 200,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[200],
-                    borderRadius: BorderRadius.circular(12),
-                    image: _photoFile != null
-                        ? DecorationImage(
-                            image: FileImage(_photoFile!),
-                            fit: BoxFit.cover,
-                          )
-                        : _existingPhotoUrl != null
-                            ? DecorationImage(
-                                image: NetworkImage(_existingPhotoUrl!),
-                                fit: BoxFit.cover,
-                              )
-                            : null,
-                  ),
-                  child: _photoFile == null && _existingPhotoUrl == null
-                      ? const Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.add_photo_alternate, size: 48, color: Colors.grey),
-                            SizedBox(height: 8),
-                            Text(
-                              'Agregar foto (opcional)',
-                              style: TextStyle(color: Colors.grey),
-                            ),
-                          ],
-                        )
-                      : null,
+              // Información
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.blue[50],
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.lightbulb_outline, color: Colors.blue[700]),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Una bolsa sorpresa es una selección de productos con descuento que ofreces al final del día',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.blue[700],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
+
               const SizedBox(height: 24),
 
               // Nombre
               TextFormField(
                 controller: _nameController,
                 decoration: const InputDecoration(
-                  labelText: 'Nombre de la bolsa',
-                  prefixIcon: Icon(Icons.card_giftcard),
-                  hintText: 'Ej: Bolsa de Panadería',
+                  labelText: 'Nombre de la bolsa *',
+                  hintText: 'Ej: Bolsa Sorpresa de Panadería',
+                  prefixIcon: Icon(Icons.shopping_bag),
+                  border: OutlineInputBorder(),
                 ),
-                validator: Validators.validateName,
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Ingresa el nombre de la bolsa';
+                  }
+                  return null;
+                },
               ),
-              const SizedBox(height: 16),
 
-              // Descripción
-              TextFormField(
-                controller: _descriptionController,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Descripción',
-                  prefixIcon: Icon(Icons.description),
-                  hintText: 'Describe qué puede incluir...',
-                ),
-                validator: (value) => Validators.validateRequired(value, 'descripción'),
-              ),
               const SizedBox(height: 16),
 
               // Categoría
               DropdownButtonFormField<String>(
-                value: _selectedCategory,
+                value: _category,
                 decoration: const InputDecoration(
-                  labelText: 'Categoría',
+                  labelText: 'Categoría *',
                   prefixIcon: Icon(Icons.category),
+                  border: OutlineInputBorder(),
                 ),
                 items: AppConstants.bagCategories.map((category) {
                   return DropdownMenuItem(
@@ -248,89 +161,197 @@ class _CreateBagScreenState extends State<CreateBagScreen> {
                 }).toList(),
                 onChanged: (value) {
                   if (value != null) {
-                    setState(() {
-                      _selectedCategory = value;
-                    });
+                    setState(() => _category = value);
                   }
                 },
               ),
+
               const SizedBox(height: 16),
 
-              // Precio original
+              // Descripción
               TextFormField(
-                controller: _originalPriceController,
-                keyboardType: TextInputType.number,
+                controller: _descriptionController,
+                maxLines: 4,
                 decoration: const InputDecoration(
-                  labelText: 'Precio original',
-                  prefixIcon: Icon(Icons.attach_money),
-                  prefixText: '\$ ',
+                  labelText: 'Descripción *',
+                  hintText: 'Describe qué puede incluir esta bolsa sorpresa',
+                  prefixIcon: Icon(Icons.description),
+                  border: OutlineInputBorder(),
+                  helperText: 'Ej: Selección de panes, croissants y pasteles del día',
                 ),
-                validator: Validators.validatePrice,
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Ingresa una descripción';
+                  }
+                  return null;
+                },
               ),
-              const SizedBox(height: 16),
 
-              // Precio de venta
-              TextFormField(
-                controller: _salePriceController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Precio de venta',
-                  prefixIcon: Icon(Icons.local_offer),
-                  prefixText: '\$ ',
-                  hintText: 'Debe ser menor al precio original',
-                ),
-                validator: Validators.validatePrice,
+              const SizedBox(height: 24),
+
+              // Precios
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _originalPriceController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: 'Precio original *',
+                        hintText: '12.00',
+                        prefixText: AppConstants.currencySymbol,
+                        prefixIcon: const Icon(Icons.attach_money),
+                        border: const OutlineInputBorder(),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Requerido';
+                        }
+                        final price = double.tryParse(value);
+                        if (price == null || price <= 0) {
+                          return 'Precio inválido';
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _salePriceController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: 'Precio oferta *',
+                        hintText: '4.50',
+                        prefixText: AppConstants.currencySymbol,
+                        prefixIcon: const Icon(Icons.local_offer),
+                        border: const OutlineInputBorder(),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Requerido';
+                        }
+                        final salePrice = double.tryParse(value);
+                        if (salePrice == null || salePrice <= 0) {
+                          return 'Precio inválido';
+                        }
+
+                        final originalPrice =
+                            double.tryParse(_originalPriceController.text);
+                        if (originalPrice != null &&
+                            salePrice >= originalPrice) {
+                          return 'Debe ser menor';
+                        }
+
+                        return null;
+                      },
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
 
-              // Ahorro calculado
+              const SizedBox(height: 12),
+
+              // Calculador de descuento
               if (_originalPriceController.text.isNotEmpty &&
                   _salePriceController.text.isNotEmpty)
-                Builder(
-                  builder: (context) {
-                    final original = double.tryParse(_originalPriceController.text) ?? 0;
-                    final sale = double.tryParse(_salePriceController.text) ?? 0;
-                    if (original > 0 && sale > 0 && sale < original) {
-                      final discount = ((original - sale) / original * 100);
-                      return Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.green[50],
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '✓ Ahorro: ${discount.toStringAsFixed(0)}% (\$${(original - sale).toStringAsFixed(2)})',
-                          style: TextStyle(
-                            color: Colors.green[700],
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      );
-                    }
-                    return const SizedBox.shrink();
-                  },
-                ),
-              const SizedBox(height: 32),
+                _buildDiscountIndicator(),
 
-              // Botón guardar
-              ElevatedButton(
-                onPressed: _isLoading ? null : _handleSave,
-                child: _isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                        ),
-                      )
-                    : Text(_isEditMode ? 'Guardar Cambios' : 'Crear Bolsa'),
+              const SizedBox(height: 24),
+
+              // Botón crear
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _isLoading ? null : _createBag,
+                  icon: _isLoading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.check),
+                  label: Text(
+                    _isLoading ? 'Creando...' : 'Crear Bolsa Sorpresa',
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.all(16),
+                  ),
+                ),
               ),
+
+              const SizedBox(height: 12),
+
+              // Nota
+              Text(
+                'Después de crear la bolsa, podrás activar el stock diario desde el dashboard',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey[600],
+                ),
+                textAlign: TextAlign.center,
+              ),
+
+              const SizedBox(height: 24),
             ],
           ),
         ),
       ),
     );
   }
-}
 
+  Widget _buildDiscountIndicator() {
+    final original = double.tryParse(_originalPriceController.text);
+    final sale = double.tryParse(_salePriceController.text);
+
+    if (original == null || sale == null || sale >= original) {
+      return const SizedBox.shrink();
+    }
+
+    final discount = ((original - sale) / original * 100).round();
+    final savings = original - sale;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.green[50],
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.green.shade200),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.trending_down, color: Colors.green[700], size: 20),
+              const SizedBox(width: 8),
+              Text(
+                'Descuento: $discount%',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.green[700],
+                ),
+              ),
+            ],
+          ),
+          Text(
+            'Ahorro: \$${savings.toStringAsFixed(2)}',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: Colors.green[700],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

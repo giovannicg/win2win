@@ -24,6 +24,22 @@ class UserModel {
   // Crear desde Firestore
   factory UserModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
+    
+    // Manejar createdAt de forma segura
+    DateTime createdAtDate;
+    try {
+      if (data['createdAt'] is Timestamp) {
+        createdAtDate = (data['createdAt'] as Timestamp).toDate();
+      } else if (data['createdAt'] is String) {
+        createdAtDate = DateTime.parse(data['createdAt']);
+      } else {
+        createdAtDate = DateTime.now();
+      }
+    } catch (e) {
+      print('Error parsing createdAt: $e');
+      createdAtDate = DateTime.now();
+    }
+    
     return UserModel(
       uid: doc.id,
       email: data['email'] ?? '',
@@ -31,7 +47,7 @@ class UserModel {
       phone: data['phone'] ?? '',
       role: data['role'] ?? 'client',
       photoUrl: data['photoUrl'],
-      createdAt: (data['createdAt'] as Timestamp).toDate(),
+      createdAt: createdAtDate,
       active: data['active'] ?? true,
     );
   }
